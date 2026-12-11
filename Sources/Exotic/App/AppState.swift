@@ -154,6 +154,62 @@ public final class AppState {
         Task { await persist() }
     }
 
+    public func addStorefrontGame(
+        title: String,
+        kind: GameLaunchKind,
+        appID: String,
+        installDirectory: String = "",
+        environmentID: UUID?
+    ) {
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedID = appID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedTitle.isEmpty, !trimmedID.isEmpty else { return }
+
+        let newGame = Game(
+            title: trimmedTitle,
+            launchKind: kind,
+            executablePath: "",
+            storefrontAppID: trimmedID,
+            installDirectoryPath: installDirectory,
+            environmentID: environmentID ?? environments.first?.id,
+            sourceStorefront: kind.rawValue,
+            profile: GameProfile(preset: preferences.defaultOptimizationPreset)
+        )
+        games.insert(newGame, at: 0)
+        selectedGameID = newGame.id
+        activities.insert(
+            ActivityEvent(
+                severity: .info,
+                category: .game,
+                title: "Added \(newGame.title) (\(kind.rawValue))",
+                detail: "Registered \(kind.rawValue) App ID \(trimmedID).",
+                gameID: newGame.id
+            ),
+            at: 0
+        )
+        Task { await persist() }
+    }
+
+    public func installSteam(into environment: GameEnvironment) async {
+        let result = await engine.installSteam(into: environment)
+        switch result {
+        case .succeeded(let msg): lastErrorMessage = msg
+        case .failed(let reason): lastErrorMessage = reason
+        }
+    }
+
+    public func installLegendaryCLI() async -> Bool {
+        let result = await engine.installLegendaryCLI()
+        switch result {
+        case .succeeded(let msg):
+            lastErrorMessage = msg
+            return true
+        case .failed(let reason):
+            lastErrorMessage = reason
+            return false
+        }
+    }
+
     public func addGame(
         title: String,
         executableURL: URL,

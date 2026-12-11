@@ -34,6 +34,7 @@ public actor EngineManager {
     private let runtimeInstaller: RuntimeInstaller
     private let compatibilitySandbox: CompatibilitySandbox
     private let windowsBottleManager: WindowsBottleManager
+    private let storefrontInstaller: StorefrontInstaller
 
     private var health: EngineHealthState = .uninitialized
     private var detectedRuntimes: [DetectedRuntime] = []
@@ -47,7 +48,8 @@ public actor EngineManager {
         storefrontScanner: StorefrontScanner = StorefrontScanner(),
         runtimeInstaller: RuntimeInstaller = RuntimeInstaller(),
         compatibilitySandbox: CompatibilitySandbox = CompatibilitySandbox(),
-        windowsBottleManager: WindowsBottleManager = WindowsBottleManager()
+        windowsBottleManager: WindowsBottleManager = WindowsBottleManager(),
+        storefrontInstaller: StorefrontInstaller = StorefrontInstaller()
     ) {
         self.adapters = adapters
         self.processRunner = processRunner
@@ -57,6 +59,7 @@ public actor EngineManager {
         self.runtimeInstaller = runtimeInstaller
         self.compatibilitySandbox = compatibilitySandbox
         self.windowsBottleManager = windowsBottleManager
+        self.storefrontInstaller = storefrontInstaller
     }
 
     public func events() -> AsyncStream<ActivityEvent> {
@@ -216,13 +219,27 @@ public actor EngineManager {
     }
 
     public func launchGame(_ game: Game, in environment: GameEnvironment) async throws -> RunningSession {
-        guard FileManager.default.fileExists(atPath: game.executablePath) else {
-            let err = EngineError.executableNotFound(path: game.executablePath)
+        if game.launchKind == .executable {
+            guard FileManager.default.fileExists(atPath: game.executablePath) else {
+                let err = EngineError.executableNotFound(path: game.executablePath)
+                emit(
+                    ActivityEvent(
+                        severity: .error,
+                        category: .game,
+                        title: "Launch Failed — Missing Executable",
+                        detail: err.localizedDescription,
+                        gameID: game.id
+                    )
+                )
+                throw err
+            }
+        } else if game.storefrontAppID?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true {
+            let err = EngineError.launchFailed(reason: "Missing \(game.launchKind.rawValue) App ID.")
             emit(
                 ActivityEvent(
                     severity: .error,
                     category: .game,
-                    title: "Launch Failed — Missing Executable",
+                    title: "Launch Failed — Missing App ID",
                     detail: err.localizedDescription,
                     gameID: game.id
                 )
@@ -421,6 +438,41 @@ public actor EngineManager {
             )
         }
         return result
+    }
+
+    public func isLegendaryInstalled() async -> Bool {
+        await storefrontInstaller.legendaryPath() != nil
+    }
+
+    public func scanSteamManifests(in directory: URL) async -> [DiscoveredSteamApp] {
+        await storefrontInstaller.scanSteamManifests(in: directory)
+    }
+
+    public func installSteam(into environment: GameEnvironment) async -> StorefrontActionResult {
+        let runtimePath = detectedRuntimes.first(where: { $0.isInstalled })?.executablePath
+        let result = await storefrontInstaller.installSteam(into: environment, runtimeExecutablePath: runtimePath)
+        switch result {
+        case .succeeded(let msg):
+            emit(ActivityEvent(severity: .info, category: .runtime, title: "Steam Setup", detail: msg))
+        case .failed(let reason):
+            emit(ActivityEvent(severity: .error, category: .runtime, title: "Steam Setup Failed", detail: reason))
+        }
+        return result
+    }
+
+    public func installLegendaryCLI() async -> StorefrontActionResult {
+        let result = await storefrontInstaller.installLegendaryCLI()
+        switch result {
+        case .succeeded(let msg):
+            emit(ActivityEvent(severity: .info, category: .runtime, title: "Legendary CLI Installed", detail: msg))
+        case .failed(let reason):
+            emit(ActivityEvent(severity: .warning, category: .runtime, title: "Legendary CLI Setup", detail: reason))
+        }
+        return result
+    }
+
+    public func openEpicDownloadPortal() async {
+        await storefrontInstaller.openEpicDownloadPortal()
     }
 
     public func shutdown() async {

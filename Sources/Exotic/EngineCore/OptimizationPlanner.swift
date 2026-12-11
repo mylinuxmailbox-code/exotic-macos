@@ -99,16 +99,43 @@ public struct OptimizationPlanner: Sendable {
             env[key] = value
         }
 
-        var args = [game.executablePath]
+        var args: [String]
+        let executableURL: URL
+        switch game.launchKind {
+        case .executable:
+            executableURL = URL(fileURLWithPath: runtimeExecutablePath)
+            args = [game.executablePath]
+        case .steam:
+            executableURL = URL(fileURLWithPath: runtimeExecutablePath)
+            let steamExe = "\(environment.path)/drive_c/Program Files (x86)/Steam/steam.exe"
+            let appID = game.storefrontAppID ?? ""
+            args = [steamExe, "-applaunch", appID]
+            applied.append("Steam AppID \(appID) launched via environment Steam client")
+        case .epic:
+            let appName = game.storefrontAppID ?? game.title
+            if let legendary = ["/opt/homebrew/bin/legendary", "/usr/local/bin/legendary"].first(where: { FileManager.default.isExecutableFile(atPath: $0) }) {
+                executableURL = URL(fileURLWithPath: legendary)
+                args = ["launch", appName, "--wine", runtimeExecutablePath]
+                applied.append("Epic Games title launched via Legendary CLI + Exotic Engine")
+            } else {
+                executableURL = URL(fileURLWithPath: runtimeExecutablePath)
+                let epicExe = "\(environment.path)/drive_c/Program Files (x86)/Epic Games/Launcher/Portal/Binaries/Win64/EpicGamesLauncher.exe"
+                args = [epicExe, "com.epicgames.launcher://apps/\(appName)?action=launch&silent=true"]
+                applied.append("Epic Games URI launched via environment Epic Games Launcher")
+            }
+        }
+
         let extraArgs = game.profile.launchArguments
             .split(whereSeparator: { $0.isWhitespace })
             .map(String.init)
         args.append(contentsOf: extraArgs)
 
-        let workingDir = URL(fileURLWithPath: game.installDirectoryPath)
+        let workingDir = game.installDirectoryPath.isEmpty
+            ? URL(fileURLWithPath: environment.path)
+            : URL(fileURLWithPath: game.installDirectoryPath)
 
         return LaunchPlan(
-            runtimeExecutableURL: URL(fileURLWithPath: runtimeExecutablePath),
+            runtimeExecutableURL: executableURL,
             arguments: args,
             environment: env,
             workingDirectoryURL: workingDir,

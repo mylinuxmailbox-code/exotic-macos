@@ -120,24 +120,43 @@ public actor CompatibilitySandbox {
             ))
         }
 
-        // 2. Executable existence & real PE32/PE32+ header parse
-        let exeURL = URL(fileURLWithPath: game.executablePath)
-        let peResult = Self.inspectPEExecutable(at: exeURL)
+        // 2. Executable existence & real PE32/PE32+ header parse (or Storefront App ID validation)
+        let peResult: PEInspectionResult
+        if game.launchKind == .executable {
+            let exeURL = URL(fileURLWithPath: game.executablePath)
+            peResult = Self.inspectPEExecutable(at: exeURL)
 
-        if peResult.exists {
-            checks.append(CompatibilityCheckItem(
-                name: "Windows executable (PE header)",
-                passed: peResult.isValidPE,
-                isWarning: !peResult.isValidPE,
-                detail: peResult.isValidPE
-                    ? "Valid \(peResult.archLabel) PE binary verified on disk."
-                    : "File exists on disk, but does not carry a standard MZ/PE header."
-            ))
+            if peResult.exists {
+                checks.append(CompatibilityCheckItem(
+                    name: "Windows executable (PE header)",
+                    passed: peResult.isValidPE,
+                    isWarning: !peResult.isValidPE,
+                    detail: peResult.isValidPE
+                        ? "Valid \(peResult.archLabel) PE binary verified on disk."
+                        : "File exists on disk, but does not carry a standard MZ/PE header."
+                ))
+            } else {
+                checks.append(CompatibilityCheckItem(
+                    name: "Windows executable (PE header)",
+                    passed: false,
+                    detail: "Executable file not found at \(game.executablePath)."
+                ))
+            }
         } else {
+            peResult = PEInspectionResult(
+                exists: true,
+                isValidPE: true,
+                archLabel: "\(game.launchKind.rawValue) Managed Launch",
+                graphicsAPIs: [],
+                antiCheatMarkers: []
+            )
+            let hasID = !(game.storefrontAppID?.isEmpty ?? true)
             checks.append(CompatibilityCheckItem(
-                name: "Windows executable (PE header)",
-                passed: false,
-                detail: "Executable file not found at \(game.executablePath)."
+                name: "\(game.launchKind.rawValue) launch target",
+                passed: hasID,
+                detail: hasID
+                    ? "Configured \(game.launchKind.rawValue) App ID \(game.storefrontAppID ?? "") (no standalone .exe required)."
+                    : "Missing \(game.launchKind.rawValue) App ID."
             ))
         }
 

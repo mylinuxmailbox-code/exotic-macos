@@ -140,10 +140,20 @@ public struct GameProfile: Codable, Sendable, Hashable {
     }
 }
 
+public enum GameLaunchKind: String, Codable, Sendable, CaseIterable, Identifiable {
+    case executable = "Executable (.exe)"
+    case steam = "Steam"
+    case epic = "Epic Games"
+
+    public var id: String { rawValue }
+}
+
 public struct Game: Codable, Sendable, Identifiable, Hashable {
     public let id: UUID
     public var title: String
+    public var launchKind: GameLaunchKind
     public var executablePath: String
+    public var storefrontAppID: String?
     public var installDirectoryPath: String
     public var environmentID: UUID?
     public var artworkPath: String?
@@ -157,8 +167,10 @@ public struct Game: Codable, Sendable, Identifiable, Hashable {
     public init(
         id: UUID = UUID(),
         title: String,
-        executablePath: String,
-        installDirectoryPath: String,
+        launchKind: GameLaunchKind = .executable,
+        executablePath: String = "",
+        storefrontAppID: String? = nil,
+        installDirectoryPath: String = "",
         environmentID: UUID? = nil,
         artworkPath: String? = nil,
         isFavorite: Bool = false,
@@ -170,7 +182,9 @@ public struct Game: Codable, Sendable, Identifiable, Hashable {
     ) {
         self.id = id
         self.title = title
+        self.launchKind = launchKind
         self.executablePath = executablePath
+        self.storefrontAppID = storefrontAppID
         self.installDirectoryPath = installDirectoryPath
         self.environmentID = environmentID
         self.artworkPath = artworkPath
@@ -183,6 +197,11 @@ public struct Game: Codable, Sendable, Identifiable, Hashable {
     }
 
     public var executableExists: Bool {
-        FileManager.default.fileExists(atPath: executablePath)
+        switch launchKind {
+        case .executable:
+            return !executablePath.isEmpty && FileManager.default.fileExists(atPath: executablePath)
+        case .steam, .epic:
+            return !(storefrontAppID?.isEmpty ?? true)
+        }
     }
 }
