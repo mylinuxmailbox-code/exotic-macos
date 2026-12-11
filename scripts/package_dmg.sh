@@ -14,9 +14,9 @@ if [ -d "$SDK_PATH" ] && [ ! -d "/Applications/Xcode.app" ]; then
 fi
 
 echo "==> Building Exotic (release arm64)..."
-swift build -c release --package-path "$ROOT_DIR"
+swift build -c release --product ExoticApp --package-path "$ROOT_DIR"
 
-BIN_PATH="$ROOT_DIR/.build/release/Exotic"
+BIN_PATH="$ROOT_DIR/.build/release/ExoticApp"
 if [ ! -f "$BIN_PATH" ]; then
   echo "Error: release binary not found at $BIN_PATH" >&2
   exit 1

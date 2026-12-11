@@ -1,3 +1,4 @@
+import ExoticCore
 import SwiftUI
 
 /// Keynote / Pages / Numbers / Logic Pro inspired trailing Inspector pane.

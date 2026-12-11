@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import Exotic
+@testable import ExoticCore
 
 final class ExoticCoreTests: XCTestCase {
     func testOptimizationPlannerBuildsLaunchPlan() {

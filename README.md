@@ -1,26 +1,36 @@
-# Exotic — Native macOS Gaming Platform
+# Exotic — Native macOS Gaming Platform (GUI + CLI)
 
-**Exotic** is a native Swift 6 / SwiftUI macOS application (macOS 14+, Apple Silicon prioritized) for installing, managing, configuring, and running supported Windows games on macOS via the modular **Exotic Engine**.
+**Exotic** is a native Swift 6 / SwiftUI macOS application and terminal CLI (`macOS 14+`, Apple Silicon prioritized) for installing, managing, configuring, and running supported Windows games on macOS via the modular **Exotic Engine**.
 
-## Architecture
-
-- **App & Shell (`Sources/Exotic/App`, `Sources/Exotic/Features/Shell`)**: Native `NavigationSplitView` + `.windowToolbarStyle(.unified)` + toggleable trailing `.inspector` (`⌥⌘I`) inspired by Apple's pro creative suite (Logic Pro, Keynote, Pages, Numbers).
-- **EngineCore (`Sources/Exotic/EngineCore`)**:
-  - `EngineManager` (`actor`): Centralized runtime lifecycle, health checks, environment management, game launching, and `AsyncStream<ActivityEvent>` publishing.
-  - `ProcessRunner` (`actor`): Real `Foundation.Process` execution with live `stdout`/`stderr` capture, PID tracking, and clean termination.
-  - `OptimizationPlanner`: Deterministic environment variable planning (`WINEPREFIX`, `WINEARCH`, `WINEESYNC`, `WINEMSYNC`, persistent shader cache, `MTL_HUD_ENABLED`) with zero placebo flags.
-- **Platform (`Sources/Exotic/Platform`)**:
-  - `SystemInfoProvider` (`actor`): Real macOS host telemetry via `host_processor_info`, `host_statistics64`, `sysctlbyname`, `MTLCreateSystemDefaultDevice`, and `FileManager` volume capacity.
-  - `RuntimeAdapter`: Real local filesystem detection for Apple Game Porting Toolkit (`D3DMetal`) and `Wine`, exposing actual graphics capabilities and licensing disclosures without bundling restricted binaries.
-- **Persistence (`Sources/Exotic/Persistence`)**: Atomic JSON workspace persistence in `~/Library/Application Support/Exotic/workspace.json` plus diagnostics export.
-
-## Build & Run
+## Quick Install (CLI — No Gatekeeper `.dmg` Prompts)
 
 ```bash
-cd /Users/vihaang/ExoticApp
-swift build
-swift test
-swift run Exotic
+git clone https://github.com/mylinuxmailbox-code/exotic-macos.git
+cd exotic-macos
+./scripts/install_cli.sh
+~/.local/bin/exotic status
 ```
 
-> Note: If building with standalone Xcode Command Line Tools on macOS 27 without full Xcode.app installed, pass `SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk` before `swift build` / `swift run`.
+### CLI Commands
+
+```bash
+exotic status
+exotic doctor
+exotic install-runtimes
+exotic env create Main --arch win64 --backend d3dmetal
+exotic add "Hades II" --exe "/path/to/Hades2.exe" --env Main
+exotic add-steam "Counter-Strike 2" --appid 730 --env Main
+exotic add-epic "Fortnite" --app Fortnite --env Main
+exotic scan-steam "~/Library/Application Support/Steam/steamapps"
+exotic check "Counter-Strike 2"
+exotic launch "Counter-Strike 2" --bottle
+```
+
+## Native macOS App & DMG
+
+```bash
+./run.sh                    # Launch native SwiftUI app
+./scripts/package_dmg.sh    # Build release Exotic.app + dist/Exotic.dmg
+```
+
+> Note: Both the SwiftUI app (`Exotic`) and CLI (`exotic`) share the `ExoticCore` library and persist to the same workspace in `~/Library/Application Support/Exotic/workspace.json`.

@@ -7,4 +7,4 @@ if [ -d "$SDK_PATH" ] && [ ! -d "/Applications/Xcode.app" ]; then
 fi
 
 cd "$(dirname "$0")"
-exec swift run Exotic "$@"
+exec swift run ExoticApp "$@"
